@@ -1,11 +1,12 @@
 {
   "id": "builtin.task-manager",
   "name": "任务管理器",
-  "version": "3.0.1",
+  "version": "3.1.0",
   "category": "builtin",
   "locked": false,
   "defaultEnabled": true,
   "wakeOnBoot": true,
+  "transport": "loopback-http",
   "formerIds": [
     "builtin.resource-watchdog"
   ],
