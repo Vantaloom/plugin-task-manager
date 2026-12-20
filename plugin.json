@@ -1,0 +1,19 @@
+{
+  "id": "builtin.task-manager",
+  "name": "任务管理器",
+  "version": "3.0.1",
+  "category": "builtin",
+  "locked": false,
+  "defaultEnabled": true,
+  "wakeOnBoot": true,
+  "formerIds": [
+    "builtin.resource-watchdog"
+  ],
+  "routes": [
+    "/vantaloom.resources.v1.ResourceWatchdogService/",
+    "/vantaloom.resources.v1.TaskManagerService/"
+  ],
+  "provides": [
+    "task-manager"
+  ]
+}
