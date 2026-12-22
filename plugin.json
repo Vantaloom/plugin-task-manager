@@ -1,8 +1,17 @@
 {
   "id": "builtin.task-manager",
   "name": "任务管理器",
-  "version": "3.1.0",
-  "category": "builtin",
+  "version": "3.2.0",
+  "api": "1.1",
+  "publisher": "Vantaloom",
+  "official": true,
+  "category": "panel",
+  "summary": "看每个会话、命令和插件占用多少资源",
+  "description": "列出 Vantaloom 运行的全部进程和整机性能，能结束任务、释放内存、让插件休眠。某个会话占用持续很高时，在会话名后面提醒。",
+  "permissions": [
+    "process"
+  ],
+  "hasSettings": true,
   "locked": false,
   "defaultEnabled": true,
   "wakeOnBoot": true,
@@ -16,5 +25,9 @@
   ],
   "provides": [
     "task-manager"
-  ]
+  ],
+  "frontend": {
+    "entry": "web/index.mjs",
+    "css": "web/style.css"
+  }
 }

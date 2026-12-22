@@ -202,6 +202,8 @@ impl KernelClient {
             "leaseId": lease_id,
             "op": op,
             "reason": reason,
+            // It only wants to stay, no work is lost when an update stops it.
+            "resident": true,
         });
         let _ = self
             .agent
