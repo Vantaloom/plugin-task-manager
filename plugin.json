@@ -11,6 +11,9 @@
   "permissions": [
     "process"
   ],
+  "requires": {
+    "official.conversations": "3.2.0"
+  },
   "hasSettings": true,
   "locked": false,
   "defaultEnabled": true,
