@@ -7,9 +7,9 @@ import {
   type AlertView,
   type ConversationUsageView,
   formatBytes,
+  fieldRange,
   formatPercent,
   metricLine,
-  parseField,
   peakReadingOf,
   reasonText,
   type UsageView,
@@ -99,15 +99,11 @@ describe("usage-model", () => {
     assert.ok(gpu.hint.startsWith("reason.gpu-no-per-process-api"))
   })
 
-  it("checks thresholds against the same ranges as the backend", () => {
-    assert.equal(parseField("cpuPercent", "50", "percent"), 50)
-    assert.equal(parseField("cpuPercent", "0", "percent"), 0)
-    assert.equal(parseField("cpuPercent", "120", "percent"), null)
-    assert.equal(parseField("memoryValue", "4096", "mb"), 4096)
-    assert.equal(parseField("memoryValue", "4096", "percent"), null)
-    assert.equal(parseField("sampleIntervalSeconds", "1", "percent"), null)
-    assert.equal(parseField("sustainSeconds", "12.6", "percent"), 13)
-    assert.equal(parseField("clearRatioPercent", "", "percent"), null)
+  it("uses the same threshold ranges as the backend", () => {
+    assert.deepEqual(fieldRange("cpuPercent", "percent"), { min: 0, max: 100 })
+    assert.equal(fieldRange("memoryValue", "percent").max, 100)
+    assert.ok(fieldRange("memoryValue", "mb").max >= 4096)
+    assert.equal(fieldRange("sampleIntervalSeconds", "percent").min, 2)
   })
 
   it("computes peak reading honestly without turning missing samples into 0%", () => {

@@ -210,12 +210,3 @@ export function fieldRange(field: NumericField, unit: MemoryUnit): { min: number
       return { min: 2, max: 60 }
   }
 }
-
-/** 输入框里的字 → 合法的值，不合法给 null。秒数取整。 */
-export function parseField(field: NumericField, raw: string, unit: MemoryUnit): number | null {
-  const n = Number(raw.trim())
-  if (raw.trim() === "" || !Number.isFinite(n)) return null
-  const { min, max } = fieldRange(field, unit)
-  const v = field.endsWith("Seconds") ? Math.round(n) : n
-  return v < min || v > max ? null : v
-}

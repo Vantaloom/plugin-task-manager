@@ -5,7 +5,7 @@ import * as React from "react"
 import { AlertTriangleIcon, ChevronRightIcon, Loader2Icon, RotateCcwIcon } from "lucide-react"
 
 import { Button } from "@vantaloom/ui/components/button"
-import { Input } from "@vantaloom/ui/components/input"
+import { NumberInput } from "@vantaloom/ui/components/number-input"
 import { SettingsCard, SettingsRow, SettingsRowLabel } from "@vantaloom/ui/components/settings-card"
 import { toast } from "@vantaloom/ui/components/sonner"
 import { cn } from "@vantaloom/ui/lib/utils"
@@ -13,7 +13,7 @@ import { Hint } from "@vantaloom/plugin-sdk/shared/hint"
 import { useT } from "@vantaloom/plugin-sdk/shared/i18n"
 
 import { NS } from "./i18n"
-import { fieldRange, type MemoryUnit, type NumericField, parseField, type SettingsView } from "./usage-model"
+import { fieldRange, type MemoryUnit, type NumericField, type SettingsView } from "./usage-model"
 import type { WatchdogClient, WatchdogSettingsState } from "./watchdog-client"
 
 const MIB = 1024 * 1024
@@ -72,25 +72,31 @@ export function WatchdogThresholds({ client, machine }: { client: WatchdogClient
     )
   }
   const s = state.settings
-  const field = (name: NumericField, label: string, unit: React.ReactNode, zeroIsOff = false) => (
-    <NumberRow
-      key={name}
-      label={label}
-      value={s[name]}
-      unit={unit}
-      off={zeroIsOff && s[name] === 0 ? _t("unit.off") : undefined}
-      onCommit={(raw) => {
-        const v = parseField(name, raw, s.memoryUnit)
-        if (v === null) {
-          const { min, max } = fieldRange(name, s.memoryUnit)
-          toast.error(_t("error.range", { field: label, min, max }))
-          return false
-        }
-        if (v !== s[name]) save({ ...s, [name]: v })
-        return true
-      }}
-    />
-  )
+  const field = (name: NumericField, label: string, unit?: string, zeroIsOff = false) => {
+    const { min, max } = fieldRange(name, s.memoryUnit)
+    return (
+      <SettingsRow key={name}>
+        <SettingsRowLabel>{label}</SettingsRowLabel>
+        <div className="flex shrink-0 items-center gap-2">
+          <NumberInput
+            aria-label={label}
+            value={s[name]}
+            min={min}
+            max={max}
+            allowDecimal={!name.endsWith("Seconds")}
+            unit={unit}
+            onCommit={(v) => save({ ...s, [name]: v })}
+            onInvalid={() => toast.error(_t("error.range", { field: label, min, max }))}
+            className="w-28"
+          />
+          {name === "memoryValue" ? memoryUnit : null}
+          {zeroIsOff && s[name] === 0 ? (
+            <span className="rounded-md bg-muted px-1.5 text-caption leading-5 text-muted-foreground">{_t("unit.off")}</span>
+          ) : null}
+        </div>
+      </SettingsRow>
+    )
+  }
 
   const memoryUnit = (
     <div className="inline-flex items-center rounded-lg border border-border bg-muted/50 p-0.5">
@@ -142,7 +148,7 @@ export function WatchdogThresholds({ client, machine }: { client: WatchdogClient
         }
       >
         {field("cpuPercent", _t("field.cpu"), _t("unit.percent"), true)}
-        {field("memoryValue", _t("field.memory"), memoryUnit, true)}
+        {field("memoryValue", _t("field.memory"), undefined, true)}
         {field("gpuPercent", _t("field.gpu"), _t("unit.percent"), true)}
         {field("sustainSeconds", _t("field.sustain"), _t("unit.seconds"))}
         <div className="flex flex-col">
@@ -165,46 +171,5 @@ export function WatchdogThresholds({ client, machine }: { client: WatchdogClient
         </div>
       </SettingsCard>
     </div>
-  )
-}
-
-function NumberRow({
-  label,
-  value,
-  unit,
-  off,
-  onCommit,
-}: {
-  label: string
-  value: number
-  unit: React.ReactNode
-  /** 0 = 不看这一项时的标注。 */
-  off?: string
-  /** 存不了（越界）返回 false：输入框回到原值。 */
-  onCommit: (raw: string) => boolean
-}) {
-  const [draft, setDraft] = React.useState(String(value))
-  React.useEffect(() => setDraft(String(value)), [value])
-  const commit = () => {
-    if (draft.trim() === String(value)) return
-    if (!onCommit(draft)) setDraft(String(value))
-  }
-  return (
-    <SettingsRow>
-      <SettingsRowLabel>{label}</SettingsRowLabel>
-      <div className="flex shrink-0 items-center gap-2">
-        <Input
-          type="number"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => e.key === "Enter" && commit()}
-          aria-label={label}
-          className="h-8 w-24 text-right tabular-nums"
-        />
-        {typeof unit === "string" ? <span className="min-w-12 text-label text-muted-foreground">{unit}</span> : unit}
-        {off ? <span className="rounded-md bg-muted px-1.5 text-caption leading-5 text-muted-foreground">{off}</span> : null}
-      </div>
-    </SettingsRow>
   )
 }
