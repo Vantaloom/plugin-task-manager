@@ -8,6 +8,13 @@
   "category": "panel",
   "summary": "看每个会话、命令和插件占用多少资源",
   "description": "列出 Vantaloom 运行的全部进程和整机性能，能结束任务、释放内存、让插件休眠。某个会话占用持续很高时，在会话名后面提醒。",
+  "translations": {
+    "en": {
+      "name": "Task manager",
+      "summary": "What every conversation, command and plugin uses",
+      "description": "Lists every process Vantaloom runs and the performance of the machine. End tasks, free memory or put plugins to sleep. A conversation that keeps using a lot is marked after its name."
+    }
+  },
   "permissions": [
     "process"
   ],

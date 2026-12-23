@@ -39,13 +39,12 @@ import type { MetricKey } from "./usage-model"
 import { UsageStore } from "./usage-store"
 import { WatchdogClient } from "./watchdog-client"
 
-const PLUGIN_ID = "builtin.task-manager"
 export const TASK_MANAGER_PAGE = "task-manager"
 
 export const inject = ["ui", "backend", "conversations", "machines"]
 
 export function apply(ctx: Context): void {
-  ctx.effect(() => registerMessages(NS, MESSAGES, PLUGIN_ID))
+  ctx.effect(() => registerMessages(NS, MESSAGES))
   const watchdog = new WatchdogClient(ctx)
   const client = new TaskManagerClient((service) => ctx.backend.transport.client(service))
   const usage = new UsageStore(watchdog)
