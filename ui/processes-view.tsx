@@ -1,3 +1,4 @@
+import { useViewState, useCollapsed, sortDecoder } from "./view-state"
 // 「进程」：按会话分组（智能体、它的命令、它的终端）、用户终端、Vantaloom 自身（内核、插件、终端守护进程、浏览器内核、MCP 服务）；
 // 列可排序，默认 CPU 从高到低，占得多的那一格高亮。行右键 / 命令条下拉里是能做的动作（按住确认）。约 1 秒刷新一次。
 
@@ -56,9 +57,9 @@ export function ProcessesView({
 }) {
   const _t = useT(NS)
   const titleOf = useConversationTitles()
-  const [sort, setSort] = React.useState<SortState>(DEFAULT_SORT)
+  const [sort, setSort] = useViewState<SortState>("processSort", sortDecoder(["cpu", "memory", "gpu", "disk", "network", "name"], DEFAULT_SORT))
   const [query, setQuery] = React.useState("")
-  const [collapsed, setCollapsed] = React.useState<ReadonlySet<string>>(new Set())
+  const [collapsed, setCollapsed] = useCollapsed()
   const [selected, setSelected] = React.useState<string | null>(null)
   const listRef = React.useRef<HTMLDivElement>(null)
 

@@ -1,3 +1,4 @@
+import { useViewState } from "./view-state"
 // 任务管理器（L72）：设置弹窗里「资源看门狗」那一格改成的整页（占满内容区）。样子照文件选择器：灰外框上一行是名字与机器标签，
 // 左边自己的导航窗格（进程、性能、插件、详细信息；最下面单独一项「看门狗」，相当于 Windows 任务管理器左下角的「设置」），
 // 右边嵌一块圆角面板。切机器后所有请求都发给那台机器（离线的灰着、点不了）。只有当前这一页在拉数据，关掉就停。
@@ -47,7 +48,11 @@ export function TaskManagerPage({ client, watchdog }: { client: TaskManagerClien
       ctx.emit(SETTINGS_EVENTS.open, SETTINGS_DIALOG_IDS.settings, "task-manager", target)
     }
   }, [ctx, initial, node])
-  const [page, setPage] = React.useState<PageKey>(initial?.page ?? "processes")
+  const [page, setPage] = useViewState<PageKey>("page", raw =>
+    raw === "performance" || raw === "plugins" || raw === "details" || raw === "watchdog" ? raw : "processes")
+  React.useEffect(() => {
+    if (initial?.page) setPage(initial.page)
+  }, [initial, setPage])
   const [focusKey, setFocusKey] = React.useState<string | undefined>(initial?.rowKey)
 
   // 页开着时又从别处点进来（标题后的图标）。

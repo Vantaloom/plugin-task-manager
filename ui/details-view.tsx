@@ -1,3 +1,4 @@
+import { useViewState, sortDecoder } from "./view-state"
 // 「详细信息」：逐个进程——名称、PID、所属（会话 / 插件 / Vantaloom 自身）、CPU、内存、优先级、启动时间、命令行；可排序、可搜。
 
 import * as React from "react"
@@ -25,7 +26,7 @@ function formatStarted(ms: number): string {
 export function DetailsView({ poll }: { poll: Poll<TaskSnapshotView> }) {
   const _t = useT(NS)
   const titleOf = useConversationTitles()
-  const [sort, setSort] = React.useState<{ key: DetailSortKey; desc: boolean }>({ key: "cpu", desc: true })
+  const [sort, setSort] = useViewState("detailSort", sortDecoder<DetailSortKey>(["name", "pid", "owner", "cpu", "memory", "priority", "started"], { key: "cpu", desc: true }))
   const [query, setQuery] = React.useState("")
   const snap = poll.data
 
