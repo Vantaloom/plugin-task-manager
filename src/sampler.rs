@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Mutex;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use sysinfo::{Networks, Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+use sysinfo::{Networks, Pid, ProcessRefreshKind, ProcessesToUpdate, System, ThreadKind, UpdateKind};
 
 use crate::proto::*;
 
@@ -220,6 +220,11 @@ impl Sampler {
         let mut total_disk_write = 0u64;
 
         for (&pid_obj, proc_obj) in st.sys.processes() {
+            // Linux also lists /proc/<pid>/task entries. The process already
+            // accounts for its threads' CPU and I/O, and they share its RSS.
+            if proc_obj.thread_kind() == Some(ThreadKind::Userland) {
+                continue;
+            }
             let pid = pid_obj.as_u32() as i32;
             let ppid = proc_obj.parent().map(|p| p.as_u32() as i32).unwrap_or(0);
             let start_secs = proc_obj.start_time();
@@ -337,6 +342,21 @@ impl Sampler {
         }
         res
     }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn worker_threads_do_not_count_as_processes() {
+    let pid = std::process::id() as i32;
+    std::thread::spawn(move || {
+        let tid = std::fs::read_link("/proc/thread-self").unwrap();
+        let tid: i32 = tid.file_name().unwrap().to_str().unwrap().parse().unwrap();
+        let sample = Sampler::new().sample(&[], &[pid], false);
+        assert!(sample.self_pids.contains(&pid));
+        assert!(!sample.processes.contains_key(&tid));
+    })
+    .join()
+    .unwrap();
 }
 
 fn claim_tree(
