@@ -273,7 +273,7 @@ function ProcessRow({
   return (
     <ContextMenu onOpenChange={(open) => open && onSelect()}>
       <ContextMenuTrigger asChild>{line}</ContextMenuTrigger>
-      <ContextMenuContent className={MENU_CONTENT_CLASS}>
+      <ContextMenuContent menuTarget={{ kind: "task-manager.process", id: row.key, scope: row.pluginId }} className={MENU_CONTENT_CLASS}>
         <RowActionItems kit="context" row={row} name={name} actions={actions} onGc={() => onGc(row.pluginId, name)} />
       </ContextMenuContent>
     </ContextMenu>
