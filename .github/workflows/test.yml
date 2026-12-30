@@ -18,3 +18,10 @@ jobs:
         with:
           persist-credentials: false
       - run: cargo test --locked
+      - run: cargo build --locked --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: task-manager-linux-amd64
+          path: target/release/vantaloom-builtin-task-manager
+          if-no-files-found: error
+          retention-days: 1
