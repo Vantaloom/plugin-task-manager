@@ -256,7 +256,7 @@ export function PluginsView({
                     </span>
                   </div>
                 </ContextMenuTrigger>
-                <ContextMenuContent className={MENU_CONTENT_CLASS}>
+                <ContextMenuContent menuTarget={{ kind: "task-manager.plugin", id: p.id }} className={MENU_CONTENT_CLASS}>
                   {items(ContextMenuItem as unknown as typeof DropdownMenuItem, p, ContextMenuSeparator)}
                 </ContextMenuContent>
               </ContextMenu>
