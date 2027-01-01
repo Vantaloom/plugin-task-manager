@@ -1,18 +1,44 @@
 import * as React from "react"
+import { PowerIcon, RefreshCwIcon } from "lucide-react"
 import { create } from "@bufbuild/protobuf"
 import { KernelHostService, MaintainHostRequestSchema, type MaintainHostResponse } from "@vantaloom/contracts"
 import { Button } from "@vantaloom/ui/components/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@vantaloom/ui/components/dialog"
 import { toast } from "@vantaloom/ui/components/sonner"
+import { cn } from "@vantaloom/ui/lib/utils"
 import { useWorkbench } from "@vantaloom/workbench-kernel"
+import { Hint } from "@vantaloom/plugin-sdk/shared/hint"
+import { HoldConfirmItem } from "@vantaloom/plugin-sdk/shared/hold-confirm-item"
 import { useT } from "@vantaloom/plugin-sdk/shared/i18n"
 import { NS } from "./i18n"
+
+// HoldConfirmItem 提供菜单行的事件，按钮获得焦点后键盘事件也会冒泡到这一行。
+const HoldButton: React.ComponentProps<typeof HoldConfirmItem>["item"] = ({
+  onSelect: _onSelect, className, disabled, children, ...events
+}) => {
+  return (
+    <div {...events}>
+      <button
+        type="button"
+        disabled={disabled}
+        className={cn(
+          className,
+          "flex h-8 w-full select-none items-center gap-2.5 rounded-lg px-2.5 text-left text-body text-foreground/80 outline-none transition-colors",
+          "enabled:hover:bg-foreground/[0.06] enabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50",
+          "[&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground"
+        )}
+      >
+        {children}
+      </button>
+    </div>
+  )
+}
 
 export function HostActions() {
   const ctx = useWorkbench()
   const _t = useT(NS)
   const [state, setState] = React.useState<MaintainHostResponse>()
-  const [panel, setPanel] = React.useState<"restart" | "refresh" | null>(null)
+  const [showResults, setShowResults] = React.useState(false)
   const [pending, setPending] = React.useState(false)
   const [restarting, setRestarting] = React.useState(false)
   const request = React.useCallback((action: string, bootId = "") =>
@@ -38,13 +64,23 @@ export function HostActions() {
     return () => { live = false; clearTimeout(timer) }
   }, [pending, request, restarting])
 
+  const busy = !state || pending || restarting
+  const canRefresh = !busy && !state.checking
+  const canRestart = !busy && state.canRestart
+  const restartHint = state && !state.canRestart
+    ? state.blockers.join(" · ") || _t("host.development")
+    : _t("host.confirm")
+
   const act = async (action: "refresh" | "restart") => {
-    if (!state || pending || restarting) return
+    if (!state || !(action === "refresh" ? canRefresh : canRestart)) return
     setPending(true)
     try {
       const res = await request(action, state.bootId)
       setState(res)
-      if (action === "refresh") { setPanel("refresh"); return }
+      if (action === "refresh") {
+        setShowResults(true)
+        return
+      }
       if (!res.restarting) throw new Error(_t("host.failed"))
       setRestarting(true)
       // Wait for a different boot ID. Never navigate into the shutdown gap.
@@ -69,38 +105,62 @@ export function HostActions() {
   }
 
   return (
-    <div className="ml-auto flex min-w-0 items-center gap-2">
-      {!!state?.failures.length && <Button size="sm" variant="ghost" className="text-warning-ink" onClick={() => setPanel("refresh")}>
-        {_t("host.issues", { n: String(state.failures.length) })}
-      </Button>}
-      <Button size="sm" variant="outline" disabled={!state || pending || state.checking} onClick={() => void act("refresh")}>
-        {_t(state?.checking ? "host.checking" : "host.refresh")}
-      </Button>
-      <Button size="sm" variant="outline" disabled={!state || pending} onClick={() => setPanel("restart")}>
-        {_t("host.restart")}
-      </Button>
-      <Dialog open={panel !== null} onOpenChange={(open) => { if (!open && !restarting) setPanel(null) }}>
+    <div className="flex w-full shrink-0 flex-col gap-0.5">
+      {!!state?.failures.length && (
+        <Button size="sm" variant="ghost" className="justify-start text-warning-ink" onClick={() => setShowResults(true)}>
+          {_t("host.issues", { n: String(state.failures.length) })}
+        </Button>
+      )}
+      <Hint label={_t("host.refresh")} side="right">
+        <div>
+          <HoldConfirmItem
+            item={HoldButton}
+            icon={RefreshCwIcon}
+            label={_t(state?.checking ? "host.checking" : "host.refresh")}
+            status={canRefresh ? _t("action.hold") : ""}
+            disabled={!canRefresh}
+            onConfirm={() => void act("refresh")}
+          />
+        </div>
+      </Hint>
+      <Hint label={restartHint} side="right">
+        <div>
+          <HoldConfirmItem
+            item={HoldButton}
+            icon={PowerIcon}
+            label={_t("host.restart")}
+            status={canRestart ? _t("action.hold") : ""}
+            disabled={!canRestart}
+            onConfirm={() => void act("restart")}
+          />
+        </div>
+      </Hint>
+      <Dialog open={showResults || restarting} onOpenChange={setShowResults}>
         <DialogContent aria-describedby={undefined} className="max-w-lg gap-4 p-5">
-          <DialogHeader><DialogTitle>{_t(panel === "restart" ? "host.restart" : "host.state")}</DialogTitle></DialogHeader>
-          {panel === "restart" ? (
-            <div role="status" className="text-body">
-              {_t(restarting ? "host.wait" : "host.confirm")}
-              {!restarting && !state?.canRestart && <p className="mt-2 text-warning-ink">
-                {state?.blockers.join(" · ") || _t("host.development")}
-              </p>}
-            </div>
+          <DialogHeader><DialogTitle>{_t(restarting ? "host.restart" : "host.state")}</DialogTitle></DialogHeader>
+          {restarting ? (
+            <div role="status" className="text-body">{_t("host.wait")}</div>
           ) : (
             <div role="status" className="max-h-72 overflow-y-auto text-body">
               {state?.checking ? _t("host.checking") : _t("host.checked", { n: String(state?.checked ?? 0) })}
               {state?.failures.map((msg, i) => <p className="mt-2 break-all text-warning-ink" key={i}>{msg}</p>)}
             </div>
           )}
-          <DialogFooter>
-            <Button variant="outline" disabled={restarting} onClick={() => setPanel(null)}>{_t("host.cancel")}</Button>
-            {panel === "restart" ?
-              <Button disabled={!state?.canRestart || pending} onClick={() => void act("restart")}>{_t("host.restart")}</Button> :
-              !!state?.failures.length && <Button disabled={pending || state.checking} onClick={() => void act("refresh")}>{_t("host.retry")}</Button>}
-          </DialogFooter>
+          {!restarting && (
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowResults(false)}>{_t("host.cancel")}</Button>
+              {!!state?.failures.length && (
+                <HoldConfirmItem
+                  item={HoldButton}
+                  icon={RefreshCwIcon}
+                  label={_t("host.retry")}
+                  status={_t("action.hold")}
+                  disabled={!canRefresh}
+                  onConfirm={() => void act("refresh")}
+                />
+              )}
+            </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
     </div>

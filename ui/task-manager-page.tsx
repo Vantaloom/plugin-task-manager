@@ -1,6 +1,5 @@
 import { useViewState } from "./view-state"
-// 任务管理器（L72）：设置弹窗里「资源看门狗」那一格改成的整页（占满内容区）。样子照文件选择器：灰外框上一行是名字与机器标签，
-// 左边自己的导航窗格（进程、性能、插件、详细信息；最下面单独一项「看门狗」，相当于 Windows 任务管理器左下角的「设置」），
+// 任务管理器（L72）：设置弹窗内的整页。左边是导航窗格，本机维护操作放在看门狗上面，
 // 右边嵌一块圆角面板。切机器后所有请求都发给那台机器（离线的灰着、点不了）。只有当前这一页在拉数据，关掉就停。
 
 import * as React from "react"
@@ -73,16 +72,14 @@ export function TaskManagerPage({ client, watchdog }: { client: TaskManagerClien
 
   return (
     <div className="flex size-full min-h-0 flex-col bg-sidebar">
-      <div className="flex h-12 shrink-0 items-center gap-2 pr-14 pl-4">
-        <h2 className="w-48 shrink-0 truncate text-body font-semibold text-foreground">{_t("page.title")}</h2>
-        {(ctx.backend?.normalizeNodeId?.(node) ?? node) === "local" && <HostActions />}
-      </div>
+      <h2 className="flex h-12 shrink-0 items-center pr-14 pl-4 text-body font-semibold text-foreground">{_t("page.title")}</h2>
       <div className="flex min-h-0 flex-1 gap-1.5 px-2 pb-2">
-        <nav aria-label={_t("nav.aria")} className="flex w-52 shrink-0 flex-col gap-0.5">
+        <nav aria-label={_t("nav.aria")} className="flex w-52 shrink-0 flex-col gap-0.5 overflow-y-auto">
           {TOP.map((item) => (
             <NavItem key={item.key} icon={item.icon} label={_t(`nav.${item.key}`)} active={page === item.key} onClick={() => setPage(item.key)} />
           ))}
           <span className="flex-1" />
+          {(ctx.backend?.normalizeNodeId?.(node) ?? node) === "local" && <HostActions />}
           <NavItem icon={DogIcon} label={_t("nav.watchdog")} active={page === "watchdog"} onClick={() => setPage("watchdog")} />
         </nav>
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-background">
