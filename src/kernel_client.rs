@@ -1,3 +1,7 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{sync_channel, SyncSender};
+use std::sync::Arc;
+use std::thread;
 use std::time::Duration;
 
 use prost::Message;
@@ -9,6 +13,8 @@ use crate::proto::*;
 pub struct KernelClient {
     env: PluginEnv,
     agent: ureq::Agent,
+    errors: Option<SyncSender<&'static str>>,
+    dropped_errors: Arc<AtomicU64>,
 }
 
 impl KernelClient {
@@ -18,7 +24,45 @@ impl KernelClient {
             .timeout_read(Duration::from_secs(15))
             .timeout_write(Duration::from_secs(5))
             .build();
-        Self { env, agent }
+        let dropped_errors = Arc::new(AtomicU64::new(0));
+        let errors = if env.kernel_url.is_empty() || env.internal_token.is_empty() {
+            None
+        } else {
+            let (send, receive) = sync_channel(32);
+            let env = env.clone();
+            let dropped = Arc::clone(&dropped_errors);
+            thread::spawn(move || {
+                let agent = ureq::AgentBuilder::new().redirects(0).build();
+                let url = format!("{}/vantaloom.kernel.v1.KernelTransportService/ReportPluginError", env.kernel_url);
+                while let Ok(operation) = receive.recv() {
+                    let lost = dropped.swap(0, Ordering::Relaxed);
+                    if agent.post(&url)
+                        .timeout(Duration::from_secs(2))
+                        .set("Content-Type", "application/json")
+                        .set("X-Vantaloom-Internal-Token", &env.internal_token)
+                        .set("X-Vantaloom-Caller-Plugin", &env.plugin_id)
+                        .send_json(serde_json::json!({
+                            "operation": operation,
+                            "code": "unavailable",
+                            "dropped": lost.to_string(),
+                        }))
+                        .is_err()
+                    {
+                        dropped.fetch_add(lost + 1, Ordering::Relaxed);
+                    }
+                }
+            });
+            Some(send)
+        };
+        Self { env, agent, errors, dropped_errors }
+    }
+
+    pub fn report_error(&self, operation: &'static str) {
+        if let Some(errors) = &self.errors {
+            if errors.try_send(operation).is_err() {
+                self.dropped_errors.fetch_add(1, Ordering::Relaxed);
+            }
+        }
     }
 
     pub fn configured(&self) -> bool {
@@ -205,14 +249,18 @@ impl KernelClient {
             // It only wants to stay, no work is lost when an update stops it.
             "resident": true,
         });
-        let _ = self
+        if self
             .agent
             .post(&url)
             .timeout(Duration::from_secs(2))
             .set("Content-Type", "application/json")
             .set("X-Vantaloom-Internal-Token", &self.env.internal_token)
             .set("X-Vantaloom-Caller-Plugin", &self.env.plugin_id)
-            .send_json(payload);
+            .send_json(payload)
+            .is_err()
+        {
+            self.report_error("watchdog.lease");
+        }
     }
 
     pub fn publish_topic(&self, topic: &str, payload: &WatchdogAlerts) {
@@ -226,13 +274,17 @@ impl KernelClient {
             "contentType": "application/json",
             "payloadJson": payload,
         });
-        let _ = self
+        if self
             .agent
             .post(&url)
             .timeout(Duration::from_secs(2))
             .set("Content-Type", "application/json")
             .set("X-Vantaloom-Internal-Token", &self.env.internal_token)
             .set("X-Vantaloom-Caller-Plugin", &self.env.plugin_id)
-            .send_json(body);
+            .send_json(body)
+            .is_err()
+        {
+            self.report_error("watchdog.publish");
+        }
     }
 }
